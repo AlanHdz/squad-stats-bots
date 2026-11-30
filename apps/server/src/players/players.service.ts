@@ -3,7 +3,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RiotQueueService } from "../queue/riot-queue.service";
 import { randomInt } from "node:crypto";
 
-const VERIFICATION_TTL_MS = 10 * 60 * 1000;
+const VERIFICATION_TTL_MS = 15 * 60 * 1000;;
 const MAX_VERIFY_ATTEMPTS = 10;
 
 const DEFAULT_ICON_IDS = Array.from({ length: 29 }, (_, i) => i);
@@ -53,7 +53,7 @@ export class PlayersService {
     })
 
     if (!pending) {
-      throw new NotFoundException('No tienes una verificacióm pendiente. Usar /registrar primero.');
+      throw new NotFoundException('No tienes una verificacióm pendiente. Usa /registrar primero.');
     }
 
     if (pending.expiresAt < new Date()) {
@@ -123,25 +123,6 @@ export class PlayersService {
       update: riotData
     })
 
-  }
-
-  async register(discordId: string, riotId: string) {
-    const { gameName, tagLine } = parseRiotId(riotId);
-    
-    const account = await this.riotQueue.lookupAccount(gameName, tagLine);
-    if (!account) throw new NotFoundException(`No existe la cuenta ${riotId}`);
-
-    const riotData = {
-      puuid: account.puuid,
-      gameName: account.gameName,
-      tagLine: account.tagLine
-    }
-
-    return this.prisma.player.upsert({
-      where: { discordId },
-      create: { discordId, ...riotData },
-      update: riotData
-    });
   }
 
 }
