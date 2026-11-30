@@ -15,7 +15,7 @@ model Player {
   tagLine        String
   puuid          String             @unique
   platform       String             @default("la1")
-  lastSycnedAt   DateTime?
+  lastSyncedAt   DateTime?
   backfillDone   Boolean            @default(false)
   createdAt      DateTime           @default(now())
   participations MatchParticipant[]
