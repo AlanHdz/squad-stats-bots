@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Env } from "../config/env.schema";
 import { RiotApiError, RiotRateLimitError } from "./riot.error";
-import { AccountDto, ActiveGameDto, MatchDto } from "./riot.types";
+import { AccountDto, ActiveGameDto, MatchDto, SummonetDto } from "./riot.types";
 
 
 type Query = Record<string, string | number | undefined>;
@@ -23,6 +23,10 @@ export class RiotClient {
     return this.request<AccountDto>(
       this.region, `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`
     )
+  }
+
+  getSummonetByPuuid(puuid: string, platform = this.defaultPlatform) {
+    return this.request<SummonetDto>(platform, `/lol/summoner/v4/summoners/by-puuid/${puuid}`);
   }
 
   async getMatchIds(
@@ -49,26 +53,26 @@ export class RiotClient {
   }
 
   private async request<T>(host: string, path: string, query: Query = {}): Promise<T | null> {
-    const url = new URL(path, `https:${host}.api.riotgames.com`);
+    const url = new URL(path, `https://${host}.api.riotgames.com`);
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
 
-    const rest = await fetch(url, {
+    const res = await fetch(url, {
       headers: { 'X-Riot-Token': this.apiKey },
       signal: AbortSignal.timeout(10_000)
     });
 
-    if (rest.status === 404) return null
+    if (res.status === 404) return null
 
-    if (rest.status === 429) {
-      const retryAfterSec = Number(rest.headers.get('Retry-After') ?? 10);
+    if (res.status === 429) {
+      const retryAfterSec = Number(res.headers.get('Retry-After') ?? 10);
       throw new RiotRateLimitError(url.pathname, retryAfterSec * 1000);
     }
 
-    if (!rest.ok) throw new RiotApiError(rest.status, url.pathname);
+    if (!res.ok) throw new RiotApiError(res.status, url.pathname);
 
-    return (await rest.json()) as T;
+    return (await res.json()) as T;
 
   }
 

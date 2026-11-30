@@ -1,8 +1,8 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { Queue, QueueEvents } from 'bullmq';
-import { AccountByRiotData, RIOT_QUEUE, RiotJob } from "./riot-jobs";
-import { AccountDto } from "../riot/riot.types";
+import { AccountByRiotData, RIOT_QUEUE, RiotJob, SummonerByPuuidData } from "./riot-jobs";
+import { AccountDto, SummonetDto } from "../riot/riot.types";
 
 @Injectable()
 export class RiotQueueService implements OnModuleInit, OnModuleDestroy {
@@ -20,12 +20,19 @@ export class RiotQueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   async lookupAccount(gameName: string, tagLine: string): Promise<AccountDto | null> {
-    const data: AccountByRiotData = { gameName, tagLine };
-    const job = await this.queue.add(
-      RiotJob.AccountByRiotId, data, { attempts: 2 }
-    );
-    return job.waitUntilFinished(this.events, 30_000);
+    return this.run<AccountDto | null>(RiotJob.AccountByRiotId, {
+      gameName,
+      tagLine
+    } satisfies AccountByRiotData);
   }
   
+  getSummoner(puuid: string) {
+    return this.run<SummonetDto | null>(RiotJob.SummonerByPuuid, { puuid } satisfies SummonerByPuuidData);
+  }
+
+  private async run<T>(name: string, data: object): Promise<T> {
+    const job = await this.queue.add(name, data, { attempts: 2 });
+    return (await job.waitUntilFinished(this.events, 30_000)) as T;
+  }
 
 }

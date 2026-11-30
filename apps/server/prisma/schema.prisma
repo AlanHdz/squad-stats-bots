@@ -21,6 +21,18 @@ model Player {
   participations MatchParticipant[]
 }
 
+model RiotVerification {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  discordId String   @unique
+  puuid     String
+  gameName  String
+  tagLine   String
+  iconId    Int
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
 model Match {
   id           String             @id
   queueId      Int
@@ -35,24 +47,24 @@ model Match {
 }
 
 model MatchParticipant {
-  id       String @id @default(uuid(7)) @db.Uuid
-  matchId  String
-  playerId String @db.Uuid
-  championId Int
-  championName String
-  teamId Int
-  teamPosition String?
-  win Boolean
-  kills Int
-  deaths Int
-  assists Int
-  cs Int
+  id                String  @id @default(uuid(7)) @db.Uuid
+  matchId           String
+  playerId          String  @db.Uuid
+  championId        Int
+  championName      String
+  teamId            Int
+  teamPosition      String?
+  win               Boolean
+  kills             Int
+  deaths            Int
+  assists           Int
+  cs                Int
   damageToChampions Int
-  visionScore Int
-  goldEarned Int
-  pentaKills Int
-  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  match    Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  visionScore       Int
+  goldEarned        Int
+  pentaKills        Int
+  player            Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  match             Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, playerId])
   @@index([playerId])

@@ -4,6 +4,7 @@ export const SYNC_QUEUE = 'sync';
 // Jobs de la cola "riot" cada uno hace un request a Riot
 export const RiotJob = {
   AccountByRiotId: 'account-by-riot-id',
+  SummonerByPuuid: 'summoner-by-puuid',
   MatchIds: 'match-ids',
   FetchMatch: 'fetch-match'
 } as const;
@@ -16,6 +17,10 @@ export const SyncJob = {
 export interface AccountByRiotData {
   gameName: string;
   tagLine: string;
+}
+
+export interface SummonerByPuuidData {
+  puuid: string;
 }
 
 export interface MatchIdsData {

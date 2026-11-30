@@ -13,8 +13,8 @@ async function main() {
     logger: ['error', 'warn'],
   });
   try {
-    const player = await app.get(PlayersService).register(discordId, riotId);
-    console.log('Registrado:', player);
+    const player = await app.get(PlayersService).adminRegister(discordId, riotId);
+    console.log('Registrado SIN verificación (admin):', player);
   } finally {
     await app.close();
   }

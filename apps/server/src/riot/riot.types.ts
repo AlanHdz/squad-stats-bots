@@ -4,6 +4,13 @@ export interface AccountDto {
   tagLine: string;
 }
 
+export interface SummonetDto {
+  puuid: string;
+  profileIconId: number;
+  summonerLevel: number;
+  revisionDate: number;
+}
+
 export interface MatchParticipantDto {
   puuid: string;
   championId: number;
