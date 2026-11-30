@@ -6,13 +6,23 @@ export const RiotJob = {
   AccountByRiotId: 'account-by-riot-id',
   SummonerByPuuid: 'summoner-by-puuid',
   MatchIds: 'match-ids',
-  FetchMatch: 'fetch-match'
+  FetchMatch: 'fetch-match',
+  BackfillPage: 'backfill-page',
 } as const;
 
 // Jobs de la cola sync solamente orquestan, nunca llaman a Riot.
 export const SyncJob = {
   SyncAll: 'sync-all'
 } as const;
+
+// Inicio del año en America/Monterrey UTC-6
+export const BACKFILL_SINCE_SEC = Math.floor(
+  new Date('2026-01-01T00:00:00-06:00').getTime() / 1000,
+)
+
+export const BACKFILL_PAGE_SIZE = 100;
+
+export const BACKFILL_PRIORITY = 10;
 
 export interface AccountByRiotData {
   gameName: string;
@@ -29,4 +39,15 @@ export interface MatchIdsData {
 
 export interface FetchMatchData {
   matchId: string;
+}
+
+export interface BackfillPageData {
+  playerId: string;
+  startTime: number;
+  endTime: number;
+  start: number;
+}
+
+export function backFillPageJobId(page: BackfillPageData) {
+  return `backfill-page_${page.playerId}_${page.endTime}_${page.start}`;
 }

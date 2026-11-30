@@ -1,7 +1,7 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { Queue, QueueEvents } from 'bullmq';
-import { AccountByRiotData, RIOT_QUEUE, RiotJob, SummonerByPuuidData } from "./riot-jobs";
+import { AccountByRiotData, BACKFILL_PRIORITY, BACKFILL_SINCE_SEC, BackfillPageData, backFillPageJobId, RIOT_QUEUE, RiotJob, SummonerByPuuidData } from "./riot-jobs";
 import { AccountDto, SummonetDto } from "../riot/riot.types";
 
 @Injectable()
@@ -28,6 +28,20 @@ export class RiotQueueService implements OnModuleInit, OnModuleDestroy {
   
   getSummoner(puuid: string) {
     return this.run<SummonetDto | null>(RiotJob.SummonerByPuuid, { puuid } satisfies SummonerByPuuidData);
+  }
+
+  async enqueueBackfill(playerId: string) {
+    const page: BackfillPageData = {
+      playerId,
+      startTime: BACKFILL_SINCE_SEC,
+      endTime: Math.floor(Date.now() / 1000),
+      start: 0
+    };
+
+    await this.queue.add(RiotJob.BackfillPage, page, {
+      jobId: backFillPageJobId(page),
+      priority: BACKFILL_PRIORITY
+    })
   }
 
   private async run<T>(name: string, data: object): Promise<T> {

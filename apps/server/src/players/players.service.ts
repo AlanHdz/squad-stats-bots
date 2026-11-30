@@ -102,6 +102,10 @@ export class PlayersService {
       return player;
     });
 
+    if (!player.backfillDone) {
+      await this.riotQueue.enqueueBackfill(player.id);
+    }
+
     return { verified: true as const, player };
   }
 
@@ -117,11 +121,17 @@ export class PlayersService {
       tagLine: account.tagLine
     };
 
-    return this.prisma.player.upsert({
+    const player = await this.prisma.player.upsert({
       where: { discordId },
       create: { discordId, ...riotData },
       update: riotData
-    })
+    });
+
+    if (!player.backfillDone) {
+      await this.riotQueue.enqueueBackfill(player.id);
+    }
+
+    return player;
 
   }
 

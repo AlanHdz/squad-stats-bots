@@ -1,5 +1,5 @@
 import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
-import { AccountByRiotData, FetchMatchData, MatchIdsData, RIOT_QUEUE, RiotJob, SummonerByPuuidData } from "../queue/riot-jobs";
+import { AccountByRiotData, BackfillPageData, FetchMatchData, MatchIdsData, RIOT_QUEUE, RiotJob, SummonerByPuuidData } from "../queue/riot-jobs";
 import { Logger } from "@nestjs/common";
 import { RiotClient } from "../riot/riot.client";
 import { Job, UnrecoverableError, Queue, RateLimitError } from "bullmq";
@@ -53,6 +53,9 @@ export class RiotProcessor extends WorkerHost {
       case RiotJob.MatchIds: {
         const { playerId } = job.data as MatchIdsData;
         return this.sync.syncPlayer(playerId);
+      }
+      case RiotJob.BackfillPage: {
+        return this.sync.backfillPage(job.data as BackfillPageData);
       }
       case RiotJob.FetchMatch: {
         const { matchId } = job.data as FetchMatchData;

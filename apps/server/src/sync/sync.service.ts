@@ -2,11 +2,10 @@ import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { RiotClient } from "../riot/riot.client";
 import { InjectQueue } from "@nestjs/bullmq";
-import { FetchMatchData, RIOT_QUEUE, RiotJob } from "../queue/riot-jobs";
+import { BACKFILL_PAGE_SIZE, BACKFILL_PRIORITY, BackfillPageData, backFillPageJobId, FetchMatchData, RIOT_QUEUE, RiotJob } from "../queue/riot-jobs";
 import { Queue } from "bullmq";
 import { MatchDto, MatchParticipantDto } from "../riot/riot.types";
 import { ALLOWED_QUEUE_IDS } from "./game-queues";
-import { innerFrom } from "rxjs/internal/observable/innerFrom";
 import { Prisma } from "../generated/prisma/client";
 
 const SYNC_OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -58,6 +57,43 @@ export class SyncService {
     return { found: matchIds.length, fetch: toFetch.length, link: toLink.length };
   }
 
+  //Usa pagina del backfill del año. Si la página viene llena, encola la siguiente.
+  async backfillPage(page: BackfillPageData) {
+    const player = await this.prisma.player.findUnique({ where: { id: page.playerId } });
+
+    if (!player) return { skipped: 'player-not-found' };
+
+    const matchIds = await this.riot.getMatchIds(player.puuid, {
+      startTime: page.startTime,
+      endTime: page.endTime,
+      start: page.start,
+      count: BACKFILL_PAGE_SIZE
+    });
+
+    const { toFetch, toLink } = await this.processMatchIds(player.id, matchIds);
+    await this.enqueueFetches(toFetch, BACKFILL_PRIORITY);
+    
+    const hasMore = matchIds.length === BACKFILL_PAGE_SIZE;
+
+    if (hasMore) {
+      const next: BackfillPageData = { ...page, start: page.start + BACKFILL_PAGE_SIZE };
+      await this.riotQueue.add(RiotJob.BackfillPage, next, {
+        jobId: backFillPageJobId(next),
+        priority: BACKFILL_PRIORITY
+      });
+    } else {
+      await this.prisma.player.update({
+        where: { id: player.id },
+        data: { backfillDone: true }
+      });
+    }
+
+    this.logger.log(`Backfill ${player.gameName}#${player.tagLine} · página ${page.start / BACKFILL_PAGE_SIZE + 1}` +
+        ` · ${toFetch.length} por pedir · ${toLink.length} ligadas${hasMore ? '' : ' · terminado'}`);
+
+    return { found: matchIds.length, fetch: toFetch.length, link: toLink.length, hasMore };
+  }
+
   // Request detalle de una partida, guarda la partida
   async fetchMatch(matchId: string) {
     const match = await this.riot.getMatch(matchId);
@@ -101,6 +137,31 @@ export class SyncService {
     ]);
 
     this.logger.log(`${metadata.matchId} · cola ${info.queueId}${remake ? ' · remake' : ''} · ${rows.length} amigo(s)`)
+
+  }
+
+  //Clasifica los IDs y liga desde el JSON guardado las partidas que ya tenemos.
+  private async processMatchIds(playerId: string, matchIds: string[]) {
+    const { toFetch, toLink } = await this.classifyMatchIds(playerId, matchIds);
+
+    for (const matchId of toLink) {
+      await this.relinkFromRaw(matchId);
+    }
+
+    return { toFetch, toLink };
+  }
+
+  // priority = 0 sin prioridad (va primero). El backfill pasa BACKFILL_PRIORITY
+  private async enqueueFetches(matchIds: string[], priority = 0) {
+    if (matchIds.length === 0) return;
+
+    await this.riotQueue.addBulk(
+      matchIds.map((matchId) => ({
+        name: RiotJob.FetchMatch,
+        data: { matchId } satisfies FetchMatchData,
+        opts: { jobId: `fetch-match_${matchId}`, priority }
+      }))
+    )
 
   }
 
