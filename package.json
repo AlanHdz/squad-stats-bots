@@ -8,6 +8,7 @@
     "db:down": "docker compose down",
     "dev:server": "pnpm --filter server start:dev",
     "dev:web": "pnpm --filter web dev",
+    "dev:worker": "pnpm --filter server dev:worker",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "private": true,
