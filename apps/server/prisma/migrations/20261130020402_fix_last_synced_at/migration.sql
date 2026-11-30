@@ -1,0 +1,1 @@
+ALTER TABLE "Player" RENAME COLUMN "lastSycnedAt" TO "lastSyncedAt";
