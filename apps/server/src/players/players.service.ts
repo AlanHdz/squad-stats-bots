@@ -3,8 +3,10 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RiotQueueService } from "../queue/riot-queue.service";
 import { randomInt } from "node:crypto";
 
-const VERIFICATION_TTL_MS = 15 * 60 * 1000;;
+const VERIFICATION_TTL_MS = 15 * 60 * 1000;
+const VERIFY_DELAY_MS = 5 * 60 * 1000;
 const MAX_VERIFY_ATTEMPTS = 10;
+const VERIFY_COOLDOWN_MS = 30 * 1000;
 
 const DEFAULT_ICON_IDS = Array.from({ length: 29 }, (_, i) => i);
 
@@ -22,6 +24,12 @@ export class PlayersService {
     const account = await this.riotQueue.lookupAccount(gameName, tagLine);
     if (!account) throw new NotFoundException(`No existe la cuenta ${riotId}`);
 
+    const existing = await this.prisma.riotVerification.findUnique({ where: { discordId } });
+
+    if (existing && existing.puuid === account.puuid && existing.expiresAt > new Date()) {
+      return { ...existing, readyAt: readyAtOf(existing) }
+    }
+
     const summoner = await this.riotQueue.getSummoner(account.puuid);
     if (!summoner) {
       throw new NotFoundException(`${account.gameName}#${account.tagLine} no tiene perfil de LoL en este servidor.`);
@@ -36,14 +44,17 @@ export class PlayersService {
       tagLine: account.tagLine,
       iconId,
       attempts: 0,
+      lastAttemptAt: null,
       expiresAt: new Date(Date.now() + VERIFICATION_TTL_MS)
     };
 
-    return this.prisma.riotVerification.upsert({
+    const verification = await this.prisma.riotVerification.upsert({
       where: { discordId },
       create: { discordId, ...data },
       update: data
     });
+
+    return { ...verification, readyAt: readyAtOf(verification) }
     
   }
 
@@ -61,13 +72,26 @@ export class PlayersService {
       throw new BadRequestException('La verificación expiró. Usa /registrar otra vez');
     }
 
+    const msLeft = readyAtOf(pending).getTime() - Date.now();
+    if (msLeft > 0) {
+      throw new BadRequestException(`Riot tarda unos minutos en ver el cambion de ícono. Intenta en ${Math.ceil(msLeft / 60_000)} min.`);
+    }
+
     if (pending.attempts >= MAX_VERIFY_ATTEMPTS) {
       throw new BadRequestException('Demasiados intentos. Usa /registar otra vez.');
     }
 
+    if (pending.lastAttemptAt) {
+      const elapsed = Date.now() - pending.lastAttemptAt.getTime();
+      if (elapsed < VERIFY_COOLDOWN_MS) {
+        const wait = Math.ceil((VERIFY_COOLDOWN_MS - elapsed) / 1000);
+        throw new BadRequestException(`Espera ${wait} s antes de volver a intentar.`);
+      }
+    }
+
     await this.prisma.riotVerification.update({
       where: { discordId },
-      data: { attempts: { increment: 1 } }
+      data: { attempts: { increment: 1 }, lastAttemptAt: new Date() },
     });
 
     const summoner = await this.riotQueue.getSummoner(pending.puuid);
@@ -145,4 +169,8 @@ function parseRiotId(riotId: string) {
   }
 
   return { gameName: value.slice(0, hash), tagLine: value.slice(hash + 1) };
+}
+
+function readyAtOf(verification: { expiresAt: Date }) {
+  return new Date(verification.expiresAt.getTime() - VERIFICATION_TTL_MS + VERIFY_DELAY_MS);
 }

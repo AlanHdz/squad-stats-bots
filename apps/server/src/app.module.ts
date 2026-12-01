@@ -6,14 +6,13 @@ import { HealthController } from './health/health.controller';
 import { QueueModule } from './queue/queue.module';
 import { PlayersModule } from './players/players.module';
 import { AwardsModule } from './awards/awards.module';
+import { DiscordModule } from './discord/discord.module';
+import { CoreModule } from './core.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
-    PrismaModule,
-    QueueModule,
-    PlayersModule,
-    AwardsModule
+    CoreModule,
+    DiscordModule
   ],
   controllers: [
     HealthController

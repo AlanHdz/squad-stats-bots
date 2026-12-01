@@ -23,15 +23,16 @@ model Player {
 }
 
 model RiotVerification {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  discordId String   @unique
-  puuid     String
-  gameName  String
-  tagLine   String
-  iconId    Int
-  attempts  Int      @default(0)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id            String    @id @default(uuid(7)) @db.Uuid
+  discordId     String    @unique
+  puuid         String
+  gameName      String
+  tagLine       String
+  iconId        Int
+  attempts      Int       @default(0)
+  lastAttemptAt DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
 }
 
 model Match {
@@ -72,15 +73,21 @@ model MatchParticipant {
 }
 
 model WeeklyAward {
-  id String @id @default(uuid(7)) @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
   weekStart DateTime
-  awardKey String
-  playerId String @db.Uuid
-  value Float
-  games Int
+  awardKey  String
+  playerId  String   @db.Uuid
+  value     Float
+  games     Int
   createdAt DateTime @default(now())
-  player Player @relation(fields: [playerId], references: [id], onDelete:  Cascade)
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([weekStart, awardKey, playerId])
   @@index([playerId])
+}
+
+model GuildSettings {
+  guildId         String   @id
+  awardsChannelId String?
+  updatedAt       DateTime @updatedAt
 }

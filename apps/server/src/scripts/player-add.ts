@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../app.module';
+import { CoreModule } from '../core.module';
 import { PlayersService } from '../players/players.service';
 
 async function main() {
@@ -9,7 +9,7 @@ async function main() {
     process.exit(1);
   }
 
-  const app = await NestFactory.createApplicationContext(AppModule, {
+  const app = await NestFactory.createApplicationContext(CoreModule, {
     logger: ['error', 'warn'],
   });
   try {
