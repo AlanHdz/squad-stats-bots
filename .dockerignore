@@ -1,0 +1,12 @@
+**/.env
+**/.env.*
+
+**/node_modules
+**/dist
+**/dist-worker
+apps/server/src/generated
+**/*.tsbuildinfo
+
+.git
+**/*.log
+apps/web/src
