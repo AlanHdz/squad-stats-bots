@@ -52,3 +52,17 @@ export interface BackfillPageData {
 export function backFillPageJobId(page: BackfillPageData) {
   return `backfill-page_${page.playerId}_${page.endTime}_${page.start}`;
 }
+
+export const DISCORD_QUEUE = 'discord';
+
+export const DiscordJob = {
+  PublishWeeklyAwards: 'publish-weekly-awards'
+} as const;
+
+export interface PublishAwardsData {
+  weekStartMs: number;
+}
+
+export function publisAwardsJobId(weekStart: Date) {
+  return `publish-awards_${weekStart.getTime()}`;
+}

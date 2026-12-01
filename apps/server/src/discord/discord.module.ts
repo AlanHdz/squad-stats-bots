@@ -9,6 +9,8 @@ import { ConfigCommands } from "./commands/config.commands";
 import { RegistrarCommands } from "./commands/registrar.commands";
 import { PlayersModule } from "../players/players.module";
 import { DataDragonModule } from "../ddragon/ddragon.module";
+import { QueueModule } from "../queue/queue.module";
+import { AwardsPublisherProcessor } from "./awards-publisher.processor";
 
 @Module({
   imports: [
@@ -21,8 +23,14 @@ import { DataDragonModule } from "../ddragon/ddragon.module";
       })
     }),
     PlayersModule,
-    DataDragonModule
+    DataDragonModule,
+    QueueModule
   ],
-  providers: [DiscordEvents, GuildSettingsService, ConfigCommands, RegistrarCommands]
+  providers: [DiscordEvents, 
+    GuildSettingsService, 
+    ConfigCommands, 
+    RegistrarCommands,
+    AwardsPublisherProcessor
+  ]
 })
 export class DiscordModule {}

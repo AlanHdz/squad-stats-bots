@@ -1,5 +1,5 @@
 import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
-import { MatchIdsData, RIOT_QUEUE, RiotJob, SYNC_QUEUE, SyncJob } from "../queue/riot-jobs";
+import { DISCORD_QUEUE, DiscordJob, MatchIdsData, publisAwardsJobId, PublishAwardsData, RIOT_QUEUE, RiotJob, SYNC_QUEUE, SyncJob } from "../queue/riot-jobs";
 import { Logger, OnApplicationBootstrap } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Job, Queue, UnrecoverableError } from "bullmq";
@@ -19,7 +19,8 @@ export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap 
     private readonly prisma: PrismaService,
     private readonly awards: AwardsService,
     @InjectQueue(SYNC_QUEUE) private readonly syncQueue: Queue,
-    @InjectQueue(RIOT_QUEUE) private readonly riotQueue: Queue
+    @InjectQueue(RIOT_QUEUE) private readonly riotQueue: Queue,
+    @InjectQueue(DISCORD_QUEUE) private readonly discordQueue: Queue
   ) {
     super();
   }
@@ -56,8 +57,17 @@ export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap 
         return { players: players.length }
       }
       case SyncJob.WeeklyAwards: {
+        const weekStart = previousWeekStart(new Date());
         const result = await this.awards.runWeek(previousWeekStart(new Date()));
-        return { weekStart: result.weekStart, winners: result.winners.length };
+        
+        await this.discordQueue.add(
+          DiscordJob.PublishWeeklyAwards,
+          { weekStartMs: weekStart.getTime() } satisfies PublishAwardsData,
+          { jobId: publisAwardsJobId(weekStart) }
+        );
+
+        return { weekStart, winners: result.winners.length };
+
       }
       default:
         throw new UnrecoverableError(`Job desconocido: ${job.name}`);

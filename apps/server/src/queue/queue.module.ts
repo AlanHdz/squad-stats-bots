@@ -2,7 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from "@nestjs/common";
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema';
-import { RIOT_QUEUE, SYNC_QUEUE } from './riot-jobs';
+import { DISCORD_QUEUE, RIOT_QUEUE, SYNC_QUEUE } from './riot-jobs';
 import { RiotQueueService } from './riot-queue.service';
 
 @Module({
@@ -30,6 +30,15 @@ import { RiotQueueService } from './riot-queue.service';
           backoff: { type: 'exponential', delay: 10_000 },
           removeOnComplete: { count: 100 },
           removeOnFail: { age: 7 * 24 * 60 * 60 }
+        }
+      },
+      {
+        name: DISCORD_QUEUE,
+        defaultJobOptions: {
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 10_000 },
+          removeOnComplete: { age: 30 * 24 * 60 * 60 },
+          removeOnFail: { age: 30 * 24 * 60 * 60 }
         }
       }
     )

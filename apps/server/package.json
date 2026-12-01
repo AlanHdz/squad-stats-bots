@@ -17,6 +17,7 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "dev:worker": "nest start --watch --entryFile worker -p tsconfig.worker.json",
+    "awards:publish": "nest build && node dist/scripts/awards-publish.js",
     "start:worker:prod": "node dist/worker",
     "player:add": "nest build && node dist/scripts/player-add.js",
     "backfill:pending": "nest build && node dist/scripts/backfill-pending.js",
