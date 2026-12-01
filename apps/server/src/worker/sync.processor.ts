@@ -3,9 +3,13 @@ import { MatchIdsData, RIOT_QUEUE, RiotJob, SYNC_QUEUE, SyncJob } from "../queue
 import { Logger, OnApplicationBootstrap } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Job, Queue, UnrecoverableError } from "bullmq";
-
+import { AwardsService } from "../awards/awards.service";
+import { previousWeekStart } from "../awards/award-week";
 
 const SYNC_EVERY_MS = 10 * 60 * 1000;
+
+const WEEKKLY_AWARDS_CRON = '0 10 * * 1';
+const TIMEZONE = 'America/Monterrey';
 
 @Processor(SYNC_QUEUE)
 export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap {
@@ -13,6 +17,7 @@ export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap 
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly awards: AwardsService,
     @InjectQueue(SYNC_QUEUE) private readonly syncQueue: Queue,
     @InjectQueue(RIOT_QUEUE) private readonly riotQueue: Queue
   ) {
@@ -26,6 +31,15 @@ export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap 
       { name: SyncJob.SyncAll }
     );
     this.logger.log('Scheduler de sync registrado (cada 10 min)');
+
+    const next = await this.syncQueue.upsertJobScheduler(
+      'weekly-awards',
+      { pattern: WEEKKLY_AWARDS_CRON, tz: TIMEZONE },
+      { name: SyncJob.WeeklyAwards }
+    );
+    const nextRun = new Date(next.timestamp + (next.opts.delay ?? 0));
+    this.logger.log(`Premios semanales programados; proxima vez: ${nextRun.toLocaleString('es-MX', { timeZone: TIMEZONE })}`);
+
   }
 
   async process(job: Job): Promise<unknown> {
@@ -40,6 +54,10 @@ export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap 
           }))
         );
         return { players: players.length }
+      }
+      case SyncJob.WeeklyAwards: {
+        const result = await this.awards.runWeek(previousWeekStart(new Date()));
+        return { weekStart: result.weekStart, winners: result.winners.length };
       }
       default:
         throw new UnrecoverableError(`Job desconocido: ${job.name}`);

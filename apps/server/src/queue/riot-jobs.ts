@@ -12,7 +12,8 @@ export const RiotJob = {
 
 // Jobs de la cola sync solamente orquestan, nunca llaman a Riot.
 export const SyncJob = {
-  SyncAll: 'sync-all'
+  SyncAll: 'sync-all',
+  WeeklyAwards: 'weekly-awards'
 } as const;
 
 // Inicio del año en America/Monterrey UTC-6
