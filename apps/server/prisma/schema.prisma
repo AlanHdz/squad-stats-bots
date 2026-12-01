@@ -19,6 +19,7 @@ model Player {
   backfillDone   Boolean            @default(false)
   createdAt      DateTime           @default(now())
   participations MatchParticipant[]
+  awards         WeeklyAward[]
 }
 
 model RiotVerification {
@@ -67,5 +68,19 @@ model MatchParticipant {
   match             Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, playerId])
+  @@index([playerId])
+}
+
+model WeeklyAward {
+  id String @id @default(uuid(7)) @db.Uuid
+  weekStart DateTime
+  awardKey String
+  playerId String @db.Uuid
+  value Float
+  games Int
+  createdAt DateTime @default(now())
+  player Player @relation(fields: [playerId], references: [id], onDelete:  Cascade)
+
+  @@unique([weekStart, awardKey, playerId])
   @@index([playerId])
 }
