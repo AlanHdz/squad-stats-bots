@@ -17,7 +17,6 @@ export class AwardsPublisherProcessor extends WorkerHost {
     private readonly client: Client,
     private readonly prisma: PrismaService,
     private readonly guildSettings: GuildSettingsService,
-    private readonly config: ConfigService<Env, true>
   ) {
     super();
   }
@@ -26,17 +25,17 @@ export class AwardsPublisherProcessor extends WorkerHost {
     if (job.name !== DiscordJob.PublishWeeklyAwards) {
       throw new UnrecoverableError(`Job desconocido: ${job.name}`);
     }
-    const { weekStartMs } = job.data as PublishAwardsData;
-    return this.publishWeeklyAwards(new Date(weekStartMs));
+    const { guildId, weekStartMs } = job.data as PublishAwardsData;
+    return this.publishWeeklyAwards(guildId, new Date(weekStartMs));
   }
 
-  private async publishWeeklyAwards(weekStart: Date) {
+  private async publishWeeklyAwards(guildId: string, weekStart: Date) {
     if (!this.client.isReady()) throw new Error('El bot todavía no esta conectado');
 
-    const guildId = this.config.get('DISCORD_GUILD_ID', { infer: true });
+    
     const channelId = await this.guildSettings.getAwardsChannel(guildId);
     if (!channelId) {
-      this.logger.warn('No hay canal de premios configurados; usa /configurar cana-premios');
+      this.logger.warn(`El grupo ${guildId} no tiene canal de premios; usa /configurar canal-premios`);
       return { skipped: 'no-channel' };
     }
 
@@ -46,7 +45,7 @@ export class AwardsPublisherProcessor extends WorkerHost {
     }
 
     const rows = await this.prisma.weeklyAward.findMany({
-      where: { weekStart },
+      where: { guildId, weekStart },
       select: { awardKey: true, value: true, games: true, player: { select: { discordId: true } } }
     });
 

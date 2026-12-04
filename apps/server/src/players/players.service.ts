@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { PrismaService } from "../prisma/prisma.service";
 import { RiotQueueService } from "../queue/riot-queue.service";
 import { randomInt } from "node:crypto";
+import { Prisma } from "@prisma/client/extension";
 
 const VERIFICATION_TTL_MS = 15 * 60 * 1000;
 const VERIFY_DELAY_MS = 5 * 60 * 1000;
@@ -10,24 +11,36 @@ const VERIFY_COOLDOWN_MS = 30 * 1000;
 
 const DEFAULT_ICON_IDS = Array.from({ length: 29 }, (_, i) => i);
 
+export interface GuildRef {
+  id: string;
+  name: string | null;
+}
+
 @Injectable()
 export class PlayersService {
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly riotQueue: RiotQueueService
-  ) {}
+  ) { }
 
-  async startVerification(discordId: string, riotId: string) {
+  async startRegistration(discordId: string, riotId: string, guild: GuildRef) {
     const { gameName, tagLine } = parseRiotId(riotId);
 
     const account = await this.riotQueue.lookupAccount(gameName, tagLine);
     if (!account) throw new NotFoundException(`No existe la cuenta ${riotId}`);
 
+    //Ya se verifico la cuenta en otro servidor y solo se une a este grupo
+    const player = await this.prisma.player.findUnique({ where: { discordId } });
+    if (player?.puuid === account.puuid) {
+      await this.prisma.$transaction((tx) => this.joinGuild(tx, guild, player.id));
+      return { status: 'joined' as const, player };
+    }
+
     const existing = await this.prisma.riotVerification.findUnique({ where: { discordId } });
 
     if (existing && existing.puuid === account.puuid && existing.expiresAt > new Date()) {
-      return { ...existing, readyAt: readyAtOf(existing) }
+      return { status: 'pending' as const, verification: { ...existing, readyAt: readyAtOf(existing) } };
     }
 
     const summoner = await this.riotQueue.getSummoner(account.puuid);
@@ -54,11 +67,11 @@ export class PlayersService {
       update: data
     });
 
-    return { ...verification, readyAt: readyAtOf(verification) }
-    
+    return { status: 'pending' as const, verification: { ...verification, readyAt: readyAtOf(verification) } }
+
   }
 
-  async confirmVerification(discordId: string) {
+  async confirmVerification(discordId: string, guild: GuildRef) {
     const pending = await this.prisma.riotVerification.findUnique({
       where: { discordId }
     })
@@ -107,6 +120,12 @@ export class PlayersService {
     }
 
     const player = await this.prisma.$transaction(async (tx) => {
+
+      const previousGuilds = await tx.guildMember.findMany({
+        where: { player: { discordId, puuid: { not: pending.puuid } } },
+        select: { guildId: true }
+      });
+
       await tx.player.deleteMany({
         where: { discordId, puuid: { not: pending.puuid } }
       });
@@ -122,6 +141,13 @@ export class PlayersService {
         update: { discordId, gameName: pending.gameName, tagLine: pending.tagLine }
       })
 
+      await tx.guildMember.createMany({
+        data: previousGuilds.map((g) => ({ guildId: g.guildId, playerId: player.id })),
+        skipDuplicates: true
+      });
+
+      await this.joinGuild(tx, guild, player.id);
+
       await tx.riotVerification.delete({ where: { discordId } });
       return player;
     });
@@ -133,7 +159,7 @@ export class PlayersService {
     return { verified: true as const, player };
   }
 
-  async adminRegister(discordId: string, riotId: string) {
+  async adminRegister(discordId: string, riotId: string, guildId: string) {
     const { gameName, tagLine } = parseRiotId(riotId);
 
     const account = await this.riotQueue.lookupAccount(gameName, tagLine);
@@ -145,10 +171,14 @@ export class PlayersService {
       tagLine: account.tagLine
     };
 
-    const player = await this.prisma.player.upsert({
-      where: { discordId },
-      create: { discordId, ...riotData },
-      update: riotData
+    const player = await this.prisma.$transaction(async (tx) => {
+      const player = await tx.player.upsert({
+        where: { discordId },
+        create: { discordId, ...riotData },
+        update: riotData
+      });
+      await this.joinGuild(tx, { id: guildId, name: null }, player.id);
+      return player;
     });
 
     if (!player.backfillDone) {
@@ -156,7 +186,21 @@ export class PlayersService {
     }
 
     return player;
+  }
 
+  private async joinGuild(tx: Prisma.TransactionClient, guild: GuildRef, playerId: string) {
+    await tx.guild.upsert({
+      where: {
+        id: guild.id
+      },
+      create: { id: guild.id, name: guild.name },
+      update: guild.name ? { name: guild.name } : {}
+    });
+    await tx.guildMember.upsert({
+      where: { guildId_playerId: { guildId: guild.id, playerId } },
+      create: { guildId: guild.id, playerId },
+      update: {},
+    })
   }
 
 }
