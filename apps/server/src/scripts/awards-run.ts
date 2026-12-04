@@ -1,7 +1,8 @@
 import { NestFactory } from '@nestjs/core';
-import { CoreModule } from '../core.module';
 import { WEEK_MS, previousWeekStart } from '../awards/award-week';
 import { AwardsService } from '../awards/awards.service';
+import { CoreModule } from '../core.module';
+import { PrismaService } from '../prisma/prisma.service';
 
 async function main() {
   const weeksAgo = Number(process.argv[2] ?? 1);
@@ -15,13 +16,12 @@ async function main() {
   });
   try {
     const weekStart = new Date(previousWeekStart(new Date()).getTime() - (weeksAgo - 1) * WEEK_MS);
-    const { winners, eligible } = await app.get(AwardsService).runWeek(weekStart);
+    const guilds = await app.get(PrismaService).guild.findMany({ select: { id: true, name: true } });
 
-    const label = weekStart.toLocaleDateString('es-MX', {
-      timeZone: 'America/Monterrey',
-      dateStyle: 'long',
-    });
-    console.log(`Semana del ${label}: ${winners.length} ganador(es) guardados, ${eligible} elegible(s)`);
+    for (const guild of guilds) {
+      const { winners, eligible } = await app.get(AwardsService).runWeek(guild.id, weekStart);
+      console.log(`${guild.name ?? guild.id}: ${winners.length} ganador(es), ${eligible} elegible(s)`);
+    }
   } finally {
     await app.close();
   }

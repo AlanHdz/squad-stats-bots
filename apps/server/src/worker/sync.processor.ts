@@ -58,15 +58,18 @@ export class SyncProcessor extends WorkerHost implements OnApplicationBootstrap 
       }
       case SyncJob.WeeklyAwards: {
         const weekStart = previousWeekStart(new Date());
-        const result = await this.awards.runWeek(previousWeekStart(new Date()));
+        const guilds = await this.prisma.guild.findMany({ select: { id: true } });
         
-        await this.discordQueue.add(
-          DiscordJob.PublishWeeklyAwards,
-          { weekStartMs: weekStart.getTime() } satisfies PublishAwardsData,
-          { jobId: publisAwardsJobId(weekStart) }
-        );
+        for (const guild of guilds) {
+          await this.awards.runWeek(guild.id, weekStart);
+          await this.discordQueue.add(
+            DiscordJob.PublishWeeklyAwards,
+            { guildId: guild.id, weekStartMs: weekStart.getTime() } satisfies PublishAwardsData,
+            { jobId: publisAwardsJobId(guild.id, weekStart) }
+          );
+        }
 
-        return { weekStart, winners: result.winners.length };
+        return { weekStart, guilds: guilds.length };
 
       }
       default:

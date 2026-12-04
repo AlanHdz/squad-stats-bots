@@ -13,9 +13,10 @@ export class AwardsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async computeWeek(weekStart: Date) {
+  async computeWeek(guildId: string, weekStart: Date) {
     const rows = await this.prisma.matchParticipant.findMany({
       where: {
+        player: { guilds: { some: { guildId } } },
         match: { gameStartAt: { gte: weekStart, lt: weekEndOf(weekStart) } }
       },
       include: {
@@ -51,13 +52,13 @@ export class AwardsService {
       return { weekStart, eligible: players.length, winners }
   }
 
-  async runWeek(weekStart: Date) {
-    const result = await this.computeWeek(weekStart);
+  async runWeek(guildId: string, weekStart: Date) {
+    const result = await this.computeWeek(guildId, weekStart);
 
     await this.prisma.$transaction([
-      this.prisma.weeklyAward.deleteMany({ where: { weekStart } }),
+      this.prisma.weeklyAward.deleteMany({ where: { guildId, weekStart } }),
       this.prisma.weeklyAward.createMany({
-        data: result.winners.map((w) => ({ weekStart, ...w }))
+        data: result.winners.map((w) => ({ guildId, weekStart, ...w }))
       })
     ]);
 

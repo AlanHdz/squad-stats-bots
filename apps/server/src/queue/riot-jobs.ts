@@ -60,9 +60,10 @@ export const DiscordJob = {
 } as const;
 
 export interface PublishAwardsData {
+  guildId: string;
   weekStartMs: number;
 }
 
-export function publisAwardsJobId(weekStart: Date) {
-  return `publish-awards_${weekStart.getTime()}`;
+export function publisAwardsJobId(guildId: string, weekStart: Date) {
+  return `publish-awards_${guildId}_${weekStart.getTime()}`;
 }

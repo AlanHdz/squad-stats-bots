@@ -50,7 +50,7 @@ export class ConfigCommands {
       })
     }
 
-    await this.settings.setAwardsChannel(interaction.guildId, canal.id);
+    await this.settings.setAwardsChannel({ id: interaction.guildId, name: interaction.guild?.name ?? null }, canal.id);
 
     return interaction.reply({
       content: `Los premios semanales se publicarán en ${canal} cada lunes a las 10:00`,

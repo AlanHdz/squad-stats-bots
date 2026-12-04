@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Button, type ButtonContext, Context, Options, SlashCommand, type SlashCommandContext, StringOption } from "necord";
-import { PlayersService } from "../../players/players.service";
+import { GuildRef, PlayersService } from "../../players/players.service";
 import { DataDragonService } from "../../ddragon/ddragon.service";
 import { APIActionRowComponent, APIButtonComponent, APIEmbed, ButtonStyle, ComponentType, MessageFlags } from "discord.js";
 import { toUserMessage } from "../discord-errors";
@@ -25,6 +25,11 @@ interface VerifyView {
 }
 
 const unix = (date: Date) => Math.floor(date.getTime() / 1000);
+
+function guildOf(intereaction: SlashCommandContext[0] | ButtonContext[0]): GuildRef | null {
+  if (!intereaction.inGuild()) return null;
+  return { id: intereaction.guildId, name: intereaction.guild?.name ?? null };
+}
 
 function verifyMessage(
   v: VerifyView,
@@ -82,8 +87,19 @@ export class RegistrarCommands {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
+    const guild = guildOf(interaction);
+    if (!guild) return interaction.editReply({ content: 'Usa este comando dentro de un servidor' });
+
     try {
-      const pending = await this.players.startVerification(interaction.user.id, riotId);
+      const result = await this.players.startRegistration(interaction.user.id, riotId, guild);
+
+      if (result.status === 'joined') {
+        return interaction.editReply({
+          content: `Ya estabas verificado como **${result.player?.gameName}#${result.player?.tagLine}**`
+        })
+      }
+
+      const pending = result.verification;
       const iconUrl = await this.ddragon.profileIconUrl(pending.iconId);
       const msUntilReady = pending.readyAt.getTime() - Date.now();
 
@@ -106,9 +122,14 @@ export class RegistrarCommands {
   async onVerificar(@Context() [interaction]: ButtonContext) {
     await interaction.deferUpdate();
 
+    const guild = guildOf(interaction);
+    if (!guild) {
+      return interaction.followUp({ content: 'Usa este botón dentro de un servidor', flags: MessageFlags.Ephemeral });
+    }
+
     try {
       
-      const result = await this.players.confirmVerification(interaction.user.id)
+      const result = await this.players.confirmVerification(interaction.user.id, guild)
 
       if (result.verified) {
         return interaction.editReply({

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const DISCORD_ID = /^\d{17,20}$/;
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(3000),
@@ -9,7 +11,13 @@ export const envSchema = z.object({
   RIOT_PLATFORM: z.enum(['la1', 'la2']).default('la1'),
   RIOT_REGION: z.enum(['americas']).default('americas'),
   DISCORD_TOKEN: z.string().min(1),
-  DISCORD_GUILD_ID: z.string().regex(/^\d{17,20}$/, 'Debe ser un ID de Discord (solo dígitos)')
+  DISCORD_GUILD_IDS: z.string()
+    .refine(
+      (v) => v.split(',').every((id) => DISCORD_ID.test(id)),
+      'IDs de servidores de Discord separados por comas, sin espacios',
+    ),
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+export const parseGuildIds = (value: string) => value.split(',')

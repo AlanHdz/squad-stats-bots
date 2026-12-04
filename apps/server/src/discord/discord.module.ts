@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { IntentsBitField } from 'discord.js';
 import { ConfigService } from "@nestjs/config";
 import { NecordModule } from 'necord';
-import { Env } from "../config/env.schema";
+import { Env, parseGuildIds } from "../config/env.schema";
 import { DiscordEvents } from "./discord.events";
 import { GuildSettingsService } from "./guild-settings.service";
 import { ConfigCommands } from "./commands/config.commands";
@@ -19,7 +19,7 @@ import { AwardsPublisherProcessor } from "./awards-publisher.processor";
       useFactory: (config: ConfigService<Env, true>) => ({
         token: config.get('DISCORD_TOKEN', { infer: true }),
         intents: [IntentsBitField.Flags.Guilds],
-        development: [config.get('DISCORD_GUILD_ID', { infer: true })]
+        development: parseGuildIds(config.get('DISCORD_GUILD_IDS', { infer: true }))
       })
     }),
     PlayersModule,
