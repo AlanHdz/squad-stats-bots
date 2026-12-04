@@ -5,3 +5,9 @@ dist-worker
 *.log
 *.tsbuildinfo
 apps/server/src/generated
+apps/companion/probe-output/
+.vscode/
+apps/companion/src-tauri/target/
+apps/companion/src-tauri/gen/
+apps/companion/dump/
+apps/companion/dist/
