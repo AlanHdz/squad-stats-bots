@@ -7,6 +7,7 @@ import { Queue } from "bullmq";
 import { MatchDto, MatchParticipantDto } from "../riot/riot.types";
 import { ALLOWED_QUEUE_IDS } from "./game-queues";
 import { Prisma } from "../generated/prisma/client";
+import { matchCategory } from "./match-category";
 
 const SYNC_OVERLAP_MS = 2 * 60 * 60 * 1000;
 
@@ -125,6 +126,8 @@ export class SyncService {
         create: {
           id: metadata.matchId,
           queueId: info.queueId,
+          gameMode: info.gameMode,
+          category: matchCategory(info),
           gameStartAt: new Date(info.gameStartTimestamp),
           durationSec: info.gameDuration,
           gameVersion: info.gameVersion,
@@ -193,10 +196,11 @@ export class SyncService {
   }
 
   private async relinkFromRaw(matchId: string) {
-    const { raw } = await this.prisma.match.findUniqueOrThrow({
+    const { raw, source } = await this.prisma.match.findUniqueOrThrow({
       where: { id: matchId },
-      select: { raw: true }
+      select: { raw: true, source: true }
     });
+    if (source !== 'RIOT_API') return;
     await this.saveMatch(raw as unknown as MatchDto)
   }
 
@@ -218,6 +222,9 @@ function toParticipantRow(matchId: string, playerId: string, p: MatchParticipant
     damageToChampions: p.totalDamageDealtToChampions,
     visionScore: p.visionScore,
     goldEarned: p.goldEarned,
+    goldSpent: p.goldSpent,
+    wardsPlaced: p.wardsPlaced,
+    turretKills: p.turretKills,
     pentaKills: p.pentaKills
   }
 }

@@ -17,7 +17,10 @@ export class AwardsService {
     const rows = await this.prisma.matchParticipant.findMany({
       where: {
         player: { guilds: { some: { guildId } } },
-        match: { gameStartAt: { gte: weekStart, lt: weekEndOf(weekStart) } }
+        match: { 
+          gameStartAt: { gte: weekStart, lt: weekEndOf(weekStart) },
+          category: { not: 'CUSTOM' }
+        }
       },
       include: {
         match: { select: { gameStartAt: true, durationSec: true } }

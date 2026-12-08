@@ -8,12 +8,30 @@ datasource db {
   provider = "postgresql"
 }
 
+enum MatchSource {
+  RIOT_API
+  LCU
+}
+
+enum MatchCategory {
+  RANKED_SOLO
+  RANKED_FLEX
+  NORMAL
+  ARAM
+  ARAM_MAYHEM
+  ARENA
+  CLASH
+  CUSTOM
+  OTHER
+}
+
 model Player {
   id             String             @id @default(uuid(7)) @db.Uuid
   discordId      String             @unique
   gameName       String
   tagLine        String
   puuid          String             @unique
+  lcuPuuid       String?            @unique
   platform       String             @default("la1")
   lastSyncedAt   DateTime?
   backfillDone   Boolean            @default(false)
@@ -21,6 +39,7 @@ model Player {
   participations MatchParticipant[]
   awards         WeeklyAward[]
   guilds         GuildMember[]
+  devices        CollectorDevice[]
 }
 
 model RiotVerification {
@@ -39,14 +58,18 @@ model RiotVerification {
 model Match {
   id           String             @id
   queueId      Int
+  gameMode     String?
+  category     MatchCategory      @default(OTHER)
   gameStartAt  DateTime
   durationSec  Int
   gameVersion  String
   remake       Boolean
+  source       MatchSource        @default(RIOT_API)
   raw          Json
   participants MatchParticipant[]
 
   @@index([gameStartAt])
+  @@index([category, gameStartAt])
 }
 
 model MatchParticipant {
@@ -65,7 +88,11 @@ model MatchParticipant {
   damageToChampions Int
   visionScore       Int
   goldEarned        Int
+  goldSpent         Int?
+  wardsPlaced       Int?
+  turretKills       Int?
   pentaKills        Int
+  augments          Int[]   @default([])
   player            Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
   match             Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
@@ -107,5 +134,16 @@ model GuildMember {
   player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@id([guildId, playerId])
+  @@index([playerId])
+}
+
+model CollectorDevice {
+  installId   String    @id @default(uuid(7)) @db.Uuid
+  playerId    String    @db.Uuid
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  revokedAt   DateTime?
+  player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
   @@index([playerId])
 }

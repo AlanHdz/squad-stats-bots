@@ -185,6 +185,15 @@ importers:
 
   .: {}
 
+  apps/collector:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+
   apps/companion:
     dependencies:
       '@tauri-apps/api':

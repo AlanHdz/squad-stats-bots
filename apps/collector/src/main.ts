@@ -1,0 +1,83 @@
+import { Api } from './api.ts';
+import { currentSummoner, gameflowSession } from './history.ts';
+import { findClient, Lcu } from './lcu.ts';
+import { log } from './log.ts';
+import { loadState, saveState } from './store.ts';
+import { Uploader } from './uploader.ts';
+
+const ACTIVE_POLL_MS = 5_000;
+const IDLE_POLL_MS = 15_000;
+const POST_GAME_WINDOW_MS = 10 * 60_000;
+
+const state = await loadState();
+await saveState(state);
+const api = new Api(state.installId);
+const uploader = new Uploader(api, state);
+
+let session: { port: number; puuid: string } | null = null;
+let lastPhase = 'None';
+let inGameId: number | null = null;
+let postGame: { gameId: number; since: number } | null = null;
+
+async function tick() {
+  const credentials = await findClient();
+  if (!credentials) {
+    if (session) log.info('Cliente cerrado');
+    session = null;
+    return;
+  }
+
+  const lcu = new Lcu(credentials);
+  const me = await currentSummoner(lcu);
+  if (!me) return; //cliente abierto pero sin sesión
+
+  if (session?.port !== credentials.port || session.puuid !== me.puuid) {
+    session = { port: credentials.port, puuid: me.puuid };
+    lastPhase = 'None';
+    log.info(`Conectado como ${me.gameName}#${me.tagLine}`);
+    await uploader.catchUp(lcu, me.puuid);
+  }
+
+  const flow = await gameflowSession(lcu);
+  const phase = flow?.phase ?? 'None';
+
+  if (phase === 'InProgress' && flow?.gameData?.gameId) {
+    inGameId = flow.gameData.gameId;
+  }
+
+  if (phase !== lastPhase) {
+    log.info(`Fase: ${lastPhase} → ${phase}`);
+    if (lastPhase === 'InProgress' && inGameId) {
+      postGame = { gameId: inGameId, since: Date.now() };
+      inGameId = null;
+    }
+    lastPhase = phase;
+    api.postPresence({
+      puuid: me.puuid,
+      phase,
+      queueId: flow?.gameData?.queue?.id ?? null,
+      gameMode: flow?.gameData?.queue?.gameMode ?? null,
+      gameId: flow?.gameData?.gameId ?? null,
+    }).catch(() => {});
+  }
+
+  if (postGame) {
+    const outcome = await uploader.uploadGame(lcu, me.puuid, postGame.gameId);
+    if (outcome === 'done' || Date.now() - postGame.since > POST_GAME_WINDOW_MS) {
+      postGame = null;
+    }
+  }
+}
+
+process.on('unhandledRejection', (err) => log.error(`Sin manejar: ${String(err)}`));
+log.info(`Collector iniciado · installId ${state.installId}`);
+
+while (true) {
+  try {
+    await tick();
+  } catch (err) {
+    //el cliente se está abriendo/cerrando y rechaza la conexión. Seguimos.
+    log.warn((err as Error).message);
+  }
+  await new Promise((resolve) => setTimeout(resolve, session ? ACTIVE_POLL_MS : IDLE_POLL_MS));
+}

@@ -16,6 +16,7 @@ export const envSchema = z.object({
       (v) => v.split(',').every((id) => DISCORD_ID.test(id)),
       'IDs de servidores de Discord separados por comas, sin espacios',
     ),
+  COLLECTOR_APP_KEY: z.string().min(32, 'Debes tener una key'),
 });
 
 export type Env = z.infer<typeof envSchema>;
