@@ -26,6 +26,9 @@ export interface MatchParticipantDto {
   totalDamageDealtToChampions: number;
   visionScore: number;
   goldEarned: number;
+  goldSpent: number;
+  wardsPlaced: number;
+  turretKills: number;
   pentaKills: number;
   gameEndedInEarlySurrender: boolean;
 }
@@ -37,6 +40,8 @@ export interface MatchDto {
   };
   info: {
     queueId: number;
+    gameType: string;
+    gameMode: string;
     gameStartTimestamp: number;
     gameDuration: number;
     gameVersion: string;

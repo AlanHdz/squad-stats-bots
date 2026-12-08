@@ -8,11 +8,13 @@ import { PlayersModule } from './players/players.module';
 import { AwardsModule } from './awards/awards.module';
 import { DiscordModule } from './discord/discord.module';
 import { CoreModule } from './core.module';
+import { CollectorModule } from './collector/collector.module';
 
 @Module({
   imports: [
     CoreModule,
-    DiscordModule
+    DiscordModule,
+    CollectorModule
   ],
   controllers: [
     HealthController
