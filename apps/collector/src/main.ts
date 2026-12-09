@@ -4,17 +4,50 @@ import { findClient, Lcu } from './lcu.ts';
 import { log } from './log.ts';
 import { loadState, saveState } from './store.ts';
 import { Uploader } from './uploader.ts';
+import { IS_RELEASE } from './config.ts';
+import { install, isInstalledCopy, launchInstalled, registerAutostart, uninstall } from './install.ts';
+import { acquireSingleInstance } from './single-instance.ts';
 
+const CATCH_UP_BACKOFF_MS = [30_000, 60_000, 2 * 60_000, 5 * 60_000];
 const ACTIVE_POLL_MS = 5_000;
 const IDLE_POLL_MS = 15_000;
 const POST_GAME_WINDOW_MS = 10 * 60_000;
 
 const state = await loadState();
+
+if (process.argv.includes('--uninstall')) {
+  await uninstall();
+  process.exit(0);
+}
+
+const lock = await acquireSingleInstance();
+if (!lock) {
+  log.info('Ya hay un collector corriendo; salgo.');
+  process.exit(0);
+}
+
+if (IS_RELEASE) {
+  if (!isInstalledCopy()) {
+    // Primera vez (o versión nueva descargada): copiarse, registrar autoarranque y relanzar.
+    await install();
+    lock.close();
+    launchInstalled();
+    process.exit(0);
+  }
+  await registerAutostart();
+}
+
 await saveState(state);
 const api = new Api(state.installId);
 const uploader = new Uploader(api, state);
 
-let session: { port: number; puuid: string } | null = null;
+let session: {
+  port: number;
+  puuid: string;
+  caughtUp: boolean;
+  nextCatchUpAt: number;
+  catchUpFailures: number;
+} | null = null;
 let lastPhase = 'None';
 let inGameId: number | null = null;
 let postGame: { gameId: number; since: number } | null = null;
@@ -32,10 +65,24 @@ async function tick() {
   if (!me) return; //cliente abierto pero sin sesión
 
   if (session?.port !== credentials.port || session.puuid !== me.puuid) {
-    session = { port: credentials.port, puuid: me.puuid };
+    session = { port: credentials.port, puuid: me.puuid, caughtUp: false, nextCatchUpAt: 0, catchUpFailures: 0 };
     lastPhase = 'None';
     log.info(`Conectado como ${me.gameName}#${me.tagLine}`);
-    await uploader.catchUp(lcu, me.puuid);
+  }
+
+  if (!session.caughtUp && Date.now() >= session.nextCatchUpAt) {
+    try {
+      session.caughtUp = await uploader.catchUp(lcu, me.puuid);
+    } catch (err) {
+      log.warn(`No pude leer el historial: ${(err as Error).message}`);
+    }
+    if (!session.caughtUp) {
+      const step = Math.min(session.catchUpFailures, CATCH_UP_BACKOFF_MS.length - 1);
+      const delay = CATCH_UP_BACKOFF_MS[step]!;
+      session.catchUpFailures++;
+      session.nextCatchUpAt = Date.now() + delay;
+      log.info(`Reintento la puesta al día en ${delay / 1000} s`);
+    }
   }
 
   const flow = await gameflowSession(lcu);

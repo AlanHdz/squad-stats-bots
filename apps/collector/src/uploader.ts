@@ -51,17 +51,19 @@ export class Uploader {
     return 'done'
 
   }
-  async catchUp(lcu: Lcu, puuid: string) {
+  
+  async catchUp(lcu: Lcu, puuid: string): Promise<boolean> {
     const pending = (await uploadableHistory(lcu)).filter((g) => !this.#uploaded.has(matchKey(g)));
-    if (pending.length === 0) return;
+    if (pending.length === 0) return true;
 
     log.info(`Poniéndome al día: ${pending.length} partida(s)`);
     for (const game of pending.toReversed()) {
       if ((await this.uploadGame(lcu, puuid, game.gameId)) === 'retry') {
-        log.warn('Pausé la puesta al día; lo intento en la próxima sesión');
-        return;
+        log.warn('Pausé la puesta al día; reintento en unos minutos');
+        return false;
       }
     }
+    return true;
   }
   
 }
