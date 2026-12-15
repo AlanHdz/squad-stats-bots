@@ -7,7 +7,8 @@ const MAX_REMEMBERED = 1000;
 
 export interface State {
   installId: string;
-  uploaded: string[]
+  uploaded: string[];
+  originalIcons: Record<string, number>;
 }
 
 export const STATE_DIR = process.platform === 'win32'
@@ -19,11 +20,13 @@ const STATE_FILE = join(STATE_DIR, 'state.json');
 export async function loadState(): Promise<State> {
   try {
     const state = JSON.parse(await readFile(STATE_FILE, 'utf8')) as Partial<State>;
-    if (state.installId) return { installId: state.installId, uploaded: state.uploaded ?? [] };
+    if (state.installId) {
+      return { installId: state.installId, uploaded: state.uploaded ?? [], originalIcons: state.originalIcons ?? {} };
+    }
   } catch {
     // Primera vez o archivo dañado: empezamos de cero.
   }
-  return { installId: randomUUIDv7(), uploaded: [] };
+    return { installId: randomUUIDv7(), uploaded: [], originalIcons: {} };
 }
 
 export async function saveState(state: State) {

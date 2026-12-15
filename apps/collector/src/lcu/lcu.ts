@@ -44,43 +44,11 @@ export class Lcu {
   }
 
   get<T>(path: string, timeoutMs = 10_000): Promise<T> {
-    return new Promise((resolve, reject) => {
-      const req = request(
-        {
-          host: '127.0.0.1',
-          port: this.#credentials.port,
-          path,
-          method: 'GET',
-          ca: RIOT_CA,
-          checkServerIdentity: () => undefined,
-          headers: {
-            Authorization: 'Basic ' + Buffer.from(`riot:${this.#credentials.password}`).toString('base64'),
-            Accept: 'application/json',
-          },
-          timeout: timeoutMs,
-        },
-        (res) => {
-          const chunks: Buffer[] = [];
-          res.on('data', (chunk: Buffer) => chunks.push(chunk));
-          res.on('end', () => {
-            const body = Buffer.concat(chunks).toString('utf8');
-            const status = res.statusCode ?? 0;
-            if (status !== 200) {
-              reject(new LcuError(path, status, body));
-              return;
-            }
-            try {
-              resolve(JSON.parse(body) as T);
-            } catch (err) {
-              reject(err);
-            }
-          });
-        },
-      );
-      req.on('timeout', () => req.destroy(new Error(`${path} → timeout`)));
-      req.on('error', reject);
-      req.end();
-    });
+    return this.#request<T>('GET', path, undefined, timeoutMs);
+  }
+
+  put<T = unknown>(path: string, body: unknown, timeoutMs = 10_000): Promise<T> {
+    return this.#request<T>('PUT', path, body, timeoutMs);
   }
 
   async getOrNull<T>(path: string, timeoutMs?: number): Promise<T | null> {
@@ -90,5 +58,52 @@ export class Lcu {
       if (err instanceof LcuError && err.status === 404) return null;
       throw err;
     }
+  }
+
+  #request<T>(method: 'GET' | 'PUT', path: string, body: unknown, timeoutMs?: number): Promise<T> {
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+
+    return new Promise((resolve, reject) => {
+      const req = request(
+        {
+          host: '127.0.0.1',
+          port: this.#credentials.port,
+          path,
+          method,
+          ca: RIOT_CA,
+          checkServerIdentity: () => undefined,
+          headers: {
+            Authorization: 'Basic ' + Buffer.from(`riot:${this.#credentials.password}`).toString('base64'),
+            Accept: 'application/json',
+            ...(payload && { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
+          },
+          timeout: timeoutMs,
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8');
+            const status = res.statusCode ?? 0;
+            if (status < 200 || status >= 300) {
+              reject(new LcuError(path, status, text));
+              return;
+            }
+            if (!text) {
+              resolve(undefined as T);
+              return;
+            }
+            try {
+              resolve(JSON.parse(text) as T);
+            } catch (err) {
+              reject(err);
+            }
+          });
+        },
+      );
+      req.on('timeout', () => req.destroy(new Error(`${path} → timeout`)));
+      req.on('error', reject);
+      req.end(payload);
+    });
   }
 }

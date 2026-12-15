@@ -1,15 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { RiotQueueService } from "../queue/riot-queue.service";
-import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client/extension";
+import { pickChallengeIcon } from "../riot/default-icons";
 
 const VERIFICATION_TTL_MS = 15 * 60 * 1000;
 const VERIFY_DELAY_MS = 5 * 60 * 1000;
 const MAX_VERIFY_ATTEMPTS = 10;
 const VERIFY_COOLDOWN_MS = 30 * 1000;
 
-const DEFAULT_ICON_IDS = Array.from({ length: 29 }, (_, i) => i);
 
 export interface GuildRef {
   id: string;
@@ -48,8 +47,7 @@ export class PlayersService {
       throw new NotFoundException(`${account.gameName}#${account.tagLine} no tiene perfil de LoL en este servidor.`);
     }
 
-    const choices = DEFAULT_ICON_IDS.filter((id) => id !== summoner.profileIconId);
-    const iconId = choices[randomInt(choices.length)];
+    const iconId = pickChallengeIcon(summoner.profileIconId);
 
     const data = {
       puuid: account.puuid,

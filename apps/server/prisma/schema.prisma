@@ -138,12 +138,18 @@ model GuildMember {
 }
 
 model CollectorDevice {
-  installId   String    @id @default(uuid(7)) @db.Uuid
-  playerId    String    @db.Uuid
-  firstSeenAt DateTime  @default(now())
-  lastSeenAt  DateTime  @default(now())
-  revokedAt   DateTime?
-  player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  installId          String    @id @default(uuid(7)) @db.Uuid
+  playerId           String    @db.Uuid
+  firstSeenAt        DateTime  @default(now())
+  lastSeenAt         DateTime  @default(now())
+  verifiedAt         DateTime?
+  revokedAt          DateTime?
+  challengeLcuPuuid  String?
+  challengeIconId    Int?
+  challengeExpiresAt DateTime?
+  challengeAttempts  Int       @default(0)
+  challengeCheckedAt DateTime?
+  player             Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@index([playerId])
 }
