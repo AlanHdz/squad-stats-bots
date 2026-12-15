@@ -67,6 +67,14 @@ export const presenceSchema = z.object({
   championId: z.number().nullish()
 });
 
+export const verifyStartSchema = z.object({
+  puuid: z.string().min(1),
+  gameName: z.string().min(1),
+  tagLine: z.string().min(1),
+});
+
+
 export type LcuGame = z.infer<typeof lcuGameSchema>;
 export type MatchUpload = z.infer<typeof matchUploadSchema>;
 export type PresenceUpload = z.infer<typeof presenceSchema>;
+export type VerifyStart = z.infer<typeof verifyStartSchema>;

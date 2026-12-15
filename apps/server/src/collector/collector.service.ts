@@ -5,6 +5,8 @@ import { DataDragonService } from '../ddragon/ddragon.service';
 import { matchCategory } from '../sync/match-category';
 import type { LcuGame, MatchUpload, PresenceUpload } from './lcu-game.schema';
 import { isRemake, lcuMatchId, shouldStore, toLcuParticipantRows } from './lcu-match';
+import { DeviceUnverifiedException } from './device-unverified.exception';
+import { deviceAccess } from './device-access';
 
 interface KnownPlayer {
   id: string;
@@ -23,7 +25,7 @@ export class CollectorService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ddragon: DataDragonService,
-  ) {}
+  ) { }
 
   async ingestMatch(installId: string, { puuid, game }: MatchUpload) {
     if (!game.participantIdentities.some((i) => i.player.puuid === puuid)) {
@@ -34,8 +36,7 @@ export class CollectorService {
     const uploader = players.get(puuid);
     if (!uploader) throw new ForbiddenException('Esta cuenta de LoL no está registrada en el bot');
 
-    await this.authorizeDevice(installId, uploader);
-    await this.bindLcuPuuids(players);
+    await this.requireVerifiedDevice(installId, uploader.id);
 
     const matchId = lcuMatchId(game);
     if (!shouldStore(game)) return { matchId, stored: false };
@@ -76,13 +77,13 @@ export class CollectorService {
   }
 
   async presence(installId: string, presence: PresenceUpload) {
-    // Solo reconoce a quien ya subió al menos una partida (así se aprende su lcuPuuid).
+    // Solo reconoce a quien ya verificó su dispositivo (ahí se aprende su lcuPuuid).
     const player = await this.prisma.player.findUnique({
       where: { lcuPuuid: presence.puuid },
-      select: { id: true, gameName: true, tagLine: true, lcuPuuid: true },
+      select: { id: true },
     });
     if (!player) throw new ForbiddenException('Esta cuenta de LoL no está registrada en el bot');
-    await this.authorizeDevice(installId, player);
+    await this.requireVerifiedDevice(installId, player.id);
   }
 
   // puuid del LCU -> jugador registrado. Primero por lcuPuuid; si no, por Riot ID.
@@ -125,26 +126,17 @@ export class CollectorService {
     }
   }
 
-  // Liga installId -> jugador la primera vez; después solo deja pasar a ese mismo jugador.
-  private async authorizeDevice(installId: string, player: KnownPlayer) {
-    const device = await this.prisma.collectorDevice.upsert({
-      where: { installId },
-      create: { installId, playerId: player.id },
-      update: { lastSeenAt: new Date() },
-    });
+  private async requireVerifiedDevice(installId: string, playerId: string) {
+    const device = await this.prisma.collectorDevice.findUnique({ where: { installId } });
 
-    if (device.revokedAt || device.playerId !== player.id) {
-      throw new ForbiddenException('Este dispositivo no puede subir partidas de esta cuenta');
+    switch (deviceAccess(device, playerId)) {
+      case 'unverified':
+        throw new DeviceUnverifiedException();
+      case 'revoked':
+      case 'other-player':
+        throw new ForbiddenException('Este dispositivo no puede subir partidas de esta cuenta');
     }
 
-    const isNew = device.firstSeenAt.getTime() === device.lastSeenAt.getTime();
-    if (isNew) {
-      const others = await this.prisma.collectorDevice.count({
-        where: { playerId: player.id, revokedAt: null, installId: { not: installId } },
-      });
-      if (others > 0) {
-        this.logger.warn(`${player.gameName}#${player.tagLine} registró otro dispositivo (${others + 1} activos)`);
-      }
-    }
+    await this.prisma.collectorDevice.update({ where: { installId }, data: { lastSeenAt: new Date() } });
   }
 }
