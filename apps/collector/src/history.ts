@@ -8,6 +8,7 @@ export interface CurrentSummoner {
   puuid: string;
   gameName: string;
   tagLine: string;
+  profileIconId: number;
 }
 
 export interface HistoryGame {

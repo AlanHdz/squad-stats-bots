@@ -1,6 +1,5 @@
 import { APP_KEY, SERVER_URL, VERSION } from "./config.ts";
 
-
 export class ApiError extends Error {
   readonly status: number;
 
@@ -18,6 +17,12 @@ export interface MatchResult {
   matchId: string;
   stored: boolean;
 }
+
+export type VerifyStartResult = | { verified: true } | { verified: false; iconId: number; expiresAt: string }
+
+export type VerifyCheckResult = | { verified: true } | { verified: false; retryAfterSec: number };
+
+const VERIFY_TIMEOUT_MS = 40_000;
 
 export class Api {
 
@@ -42,6 +47,16 @@ export class Api {
     await this.#post('/collector/presence', presence, 5_000);
   }
 
+  async verifyStart(me: { puuid: string; gameName: string; tagLine: string }): Promise<VerifyStartResult> {
+    const res = await this.#post('/collector/verify/start', me, VERIFY_TIMEOUT_MS);
+    return (await res.json()) as VerifyStartResult;
+  }
+
+  async verifyCheck(): Promise<VerifyCheckResult> {
+    const res = await this.#post('/collector/verify/check', {}, VERIFY_TIMEOUT_MS);
+    return (await res.json()) as VerifyCheckResult;
+  }
+
   async #post(path: string, body: unknown, timeOutMs: number): Promise<Response> {
     let res: Response;
     try {
@@ -63,8 +78,18 @@ export class Api {
     if (res.ok) return res;
     if (res.status === 401) throw new ApiError(401, 'El servidor rechazo esta version del collector');
     if (res.status == 403) throw new ApiError(403, 'Esta cuenta de LoL no esta registrada en el bot');
-    const text = (await res.text()).slice(0, 200);
-    throw new ApiError(res.status, `El servidor respondió ${res.status}: ${text}`)
+    throw new ApiError(res.status, await errorMessage(res))
   }
 
 }
+
+async function errorMessage(res: Response) {
+    const text = await res.text();
+    try {
+      const { message } = JSON.parse(text) as { message?: unknown };
+      if (typeof message === 'string') return message;
+    } catch {
+      
+    }
+    return `El servido respondió ${res.status}: ${text.slice(0, 200)}`
+  }

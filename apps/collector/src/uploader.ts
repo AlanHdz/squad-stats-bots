@@ -3,6 +3,7 @@ import { gameDetail, matchKey, shouldUpload, uploadableHistory } from "./history
 import { LcuError, type Lcu } from "./lcu.ts";
 import { log } from "./log.ts";
 import { saveState, type State } from "./store.ts";
+import type { Verifier } from "./verifier.ts";
 
 const FATAL_PAUSE_MS = 30 * 60_000;
 
@@ -11,12 +12,14 @@ export type Outcome = 'done' | 'retry';
 export class Uploader {
   readonly #api: Api;
   readonly #state: State;
+  readonly #verifier: Verifier;
   readonly #uploaded: Set<string>;
   #pausedUntil = 0;
 
-  constructor(api: Api, state: State) {
+  constructor(api: Api, state: State, verifier: Verifier) {
     this.#api = api;
     this.#state = state;
+    this.#verifier = verifier;
     this.#uploaded = new Set(state.uploaded);
   }
 
@@ -41,6 +44,7 @@ export class Uploader {
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       log.error(`${key}: ${err.message}`);
+      if (err.status === 428) this.#verifier.invalidate();
       if (err.fatal) this.#pausedUntil = Date.now() + FATAL_PAUSE_MS;
       return 'retry'
     }

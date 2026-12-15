@@ -7,6 +7,7 @@ import { Uploader } from './uploader.ts';
 import { IS_RELEASE } from './config.ts';
 import { install, isInstalledCopy, launchInstalled, registerAutostart, uninstall } from './install.ts';
 import { acquireSingleInstance } from './single-instance.ts';
+import { Verifier } from './verifier.ts';
 
 const CATCH_UP_BACKOFF_MS = [30_000, 60_000, 2 * 60_000, 5 * 60_000];
 const ACTIVE_POLL_MS = 5_000;
@@ -39,7 +40,8 @@ if (IS_RELEASE) {
 
 await saveState(state);
 const api = new Api(state.installId);
-const uploader = new Uploader(api, state);
+const verifier = new Verifier(api, state);
+const uploader = new Uploader(api, state, verifier);
 
 let session: {
   port: number;
@@ -69,6 +71,8 @@ async function tick() {
     lastPhase = 'None';
     log.info(`Conectado como ${me.gameName}#${me.tagLine}`);
   }
+
+  if (!(await verifier.ensure(lcu, me))) return;
 
   if (!session.caughtUp && Date.now() >= session.nextCatchUpAt) {
     try {
