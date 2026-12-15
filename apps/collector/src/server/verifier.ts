@@ -1,8 +1,8 @@
 import { ApiError, type Api } from "./api.ts";
-import type { CurrentSummoner } from "./history.ts";
-import type { Lcu } from "./lcu.ts";
-import { log } from "./log.ts";
-import { saveState, type State } from "./store.ts";
+import type { CurrentSummoner } from "../lcu/history.ts";
+import type { Lcu } from "../lcu/lcu.ts";
+import { log } from "../system/log.ts";
+import { saveState, type State } from "../system/store.ts";
 
 const FIRST_CHECK_DELAY_MS = 30_000;
 const RETRY_MS = 60_000;

@@ -1,4 +1,4 @@
-import { APP_KEY, SERVER_URL, VERSION } from "./config.ts";
+import { APP_KEY, SERVER_URL, VERSION } from "../config.ts";
 
 export class ApiError extends Error {
   readonly status: number;

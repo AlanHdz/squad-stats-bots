@@ -1,10 +1,9 @@
 import { ApiError, type Api } from "./api.ts";
-import { gameDetail, matchKey, shouldUpload, uploadableHistory } from "./history.ts";
-import { LcuError, type Lcu } from "./lcu.ts";
-import { log } from "./log.ts";
-import { saveState, type State } from "./store.ts";
+import { gameDetail, matchKey, shouldUpload, uploadableHistory } from "../lcu/history.ts";
+import { LcuError, type Lcu } from "../lcu/lcu.ts";
+import { log } from "../system/log.ts";
+import { saveState, type State } from "../system/store.ts";
 import type { Verifier } from "./verifier.ts";
-
 const FATAL_PAUSE_MS = 30 * 60_000;
 
 export type Outcome = 'done' | 'retry';
